@@ -22,7 +22,29 @@ export default function AuditLogsPage() {
         <p className="text-sm text-neutral-400">Jejak aktivitas sistem & operator</p>
       </div>
 
-      <Card className="p-5 overflow-x-auto">
+      <Card className="p-5">
+        {/* Mobile Card View */}
+        <div className="space-y-2.5 md:hidden">
+          {logs.length === 0 ? (
+            <div className="py-6 text-center text-sm text-neutral-500">Belum ada audit log.</div>
+          ) : (
+            logs.map((l) => (
+              <div key={l.id} className="rounded-lg border border-border bg-[#0B0B0B] p-3 space-y-1 text-xs">
+                <div className="flex items-center justify-between">
+                  <Badge tone="orange">{l.action}</Badge>
+                  <span className="text-neutral-400">{l.user?.username ?? 'System'}</span>
+                </div>
+                <div className="text-neutral-300">
+                  {l.resource} {l.resourceId ? `(${l.resourceId.slice(0, 8)})` : ''}
+                </div>
+                <div className="text-[11px] text-neutral-500">{formatDateTime(l.createdAt)}</div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop/Tablet Table */}
+        <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-border text-xs text-neutral-400">
             <tr>
@@ -59,6 +81,7 @@ export default function AuditLogsPage() {
             )}
           </tbody>
         </table>
+        </div>
       </Card>
     </div>
   );

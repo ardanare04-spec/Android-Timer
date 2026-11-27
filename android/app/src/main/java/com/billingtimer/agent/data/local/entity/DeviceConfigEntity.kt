@@ -19,5 +19,10 @@ data class DeviceConfigEntity(
     val currentOverlayMode: String = "NORMAL",
     val heartbeatIntervalSec: Int = 30,
     val lastServerSyncUtc: Long = 0L,
-    val serverTimeOffsetMs: Long = 0L
+    val serverTimeOffsetMs: Long = 0L,
+    val bannerEnabled: Boolean = true,
+    val bannerInitialSeconds: Int = 15,
+    val bannerReminderMinutes: Int = 15,
+    val bannerStartMessage: String = "Sesi dimulai. Selamat menikmati!",
+    val bannerReminderMessage: String = "Waktu hampir habis! Silakan hubungi kasir untuk perpanjangan."
 )

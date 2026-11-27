@@ -10,6 +10,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.billingtimer.agent.BillingAgentApplication
@@ -33,15 +35,30 @@ class TimerAgentService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val app by lazy { application as BillingAgentApplication }
     private lateinit var overlayManager: OverlayManager
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var trackedSessionId: String? = null
+    private var sessionBannerStartElapsedMs: Long = 0L
 
     override fun onCreate() {
         super.onCreate()
         overlayManager = OverlayManager(this)
+        acquireWakeLock()
         createNotificationChannel()
         startForegroundCompat()
 
         val fromReboot = false
         startLoops(fromReboot)
+    }
+
+    private fun acquireWakeLock() {
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BillingTimer::AgentWakeLock").apply {
+                acquire(24 * 60 * 60 * 1000L)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to acquire WakeLock: ${e.message}")
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -72,6 +89,10 @@ class TimerAgentService : Service() {
         // 2. Listen for incoming commands from WebSocket (1-URL) AND MQTT
         serviceScope.launch {
             app.socketManager.incomingCommands.collect { cmd ->
+                if (cmd.commandType == "UPDATE_CONFIG") {
+                    app.repository.applyBannerConfigFromPayload(cmd.payload)
+                    return@collect
+                }
                 val (success, _) = app.timerEngine.handleCommand(cmd)
                 if (success) {
                     app.repository.queueOrSendEvent("COMMAND_${cmd.commandType}", mapOf("commandId" to cmd.commandId, "via" to "ws"))
@@ -84,6 +105,12 @@ class TimerAgentService : Service() {
                 // Send RECEIVED ACK immediately
                 app.mqttManager.publishAck(cmd.commandId, cmd.idempotencyKey, "RECEIVED")
 
+                if (cmd.commandType == "UPDATE_CONFIG") {
+                    app.repository.applyBannerConfigFromPayload(cmd.payload)
+                    app.mqttManager.publishAck(cmd.commandId, cmd.idempotencyKey, "EXECUTED")
+                    return@collect
+                }
+
                 val (success, error) = app.timerEngine.handleCommand(cmd)
                 if (success) {
                     app.mqttManager.publishAck(cmd.commandId, cmd.idempotencyKey, "EXECUTED")
@@ -94,7 +121,7 @@ class TimerAgentService : Service() {
             }
         }
 
-        // 3. 1-second timer tick loop
+        // 3. 1-second timer tick loop + non-intrusive transparent banner logic
         serviceScope.launch {
             while (isActive) {
                 val justExpired = app.timerEngine.tick()
@@ -104,6 +131,7 @@ class TimerAgentService : Service() {
                         mapOf("sessionId" to app.timerEngine.state.value.sessionId)
                     )
                 }
+                updateTransparentBanner()
                 updateNotification()
                 delay(1000L)
             }
@@ -221,7 +249,64 @@ class TimerAgentService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private suspend fun updateTransparentBanner() {
+        val state = app.timerEngine.state.value
+        if (state.status != AgentTimerStatus.ACTIVE || state.sessionId == null) {
+            trackedSessionId = null
+            overlayManager.hideTimerBanner()
+            return
+        }
+
+        if (trackedSessionId != state.sessionId) {
+            trackedSessionId = state.sessionId
+            sessionBannerStartElapsedMs = SystemClock.elapsedRealtime()
+        }
+
+        val config = app.database.billingDao().getConfig()
+        if (config == null || !config.bannerEnabled) {
+            overlayManager.hideTimerBanner()
+            return
+        }
+
+        val elapsedSinceStartSec = ((SystemClock.elapsedRealtime() - sessionBannerStartElapsedMs) / 1000L).toInt()
+        val isInitialWindow = elapsedSinceStartSec < config.bannerInitialSeconds
+        val reminderThresholdSec = config.bannerReminderMinutes * 60
+        val isReminderWindow = state.remainingSeconds in 1..reminderThresholdSec
+
+        if (isInitialWindow || isReminderWindow) {
+            val hrs = state.remainingSeconds / 3600
+            val mins = (state.remainingSeconds % 3600) / 60
+            val secs = state.remainingSeconds % 60
+            val countdown = if (hrs > 0) {
+                String.format("%02d:%02d:%02d", hrs, mins, secs)
+            } else {
+                String.format("%02d:%02d", mins, secs)
+            }
+
+            if (isReminderWindow) {
+                overlayManager.showTimerBanner(
+                    badge = "PENGINGAT WAKTU",
+                    message = config.bannerReminderMessage,
+                    countdown = countdown,
+                    isReminder = true
+                )
+            } else {
+                overlayManager.showTimerBanner(
+                    badge = "SESI DIMULAI",
+                    message = config.bannerStartMessage,
+                    countdown = countdown,
+                    isReminder = false
+                )
+            }
+        } else {
+            overlayManager.hideTimerBanner()
+        }
+    }
+
     override fun onDestroy() {
+        try {
+            if (wakeLock?.isHeld == true) wakeLock?.release()
+        } catch (_: Exception) {}
         overlayManager.destroy()
         serviceScope.cancel()
         Log.w(TAG, "TimerAgentService destroyed")

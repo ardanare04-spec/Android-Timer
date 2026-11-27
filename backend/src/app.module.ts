@@ -15,6 +15,7 @@ import { MqttModule } from './mqtt/mqtt.module';
 import { WebsocketModule } from './websocket/websocket.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
 import { CloudSyncModule } from './cloud-sync/cloud-sync.module';
+import { SettingsModule } from './settings/settings.module';
 import { HealthController } from './common/health/health.controller';
 
 @Module({
@@ -58,6 +59,7 @@ import { HealthController } from './common/health/health.controller';
     WebsocketModule,
     SchedulerModule,
     CloudSyncModule,
+    SettingsModule,
   ],
   controllers: [HealthController],
 })

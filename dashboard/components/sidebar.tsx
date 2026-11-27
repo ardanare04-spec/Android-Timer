@@ -84,7 +84,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   if (!user) return null;
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-sidebar border-r border-border p-4">
+    <div className="flex h-full flex-col justify-between overflow-y-auto bg-sidebar border-r border-border p-4">
       <div className="space-y-6">
         <div className="flex items-center justify-between px-2">
           <div className="flex items-center gap-2.5">
@@ -107,7 +107,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         <nav className="space-y-5">
           {NAV_GROUPS.map((group) => {
             const visibleItems = group.items.filter(
-              (item) => !item.adminOnly || user.role === 'ADMIN'
+              (item) => !item.adminOnly || user.role === 'ADMIN' || user.role === 'SUPER_ADMIN'
             );
             if (visibleItems.length === 0) return null;
             return (
@@ -181,9 +181,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="w-64">{sidebarContent}</div>
+          <div className="h-full w-64">{sidebarContent}</div>
           <div
-            className="flex-1 bg-black/60"
+            className="flex-1 bg-black/60 backdrop-blur-sm"
             onClick={() => setMobileOpen(false)}
           />
         </div>
@@ -191,15 +191,24 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <div className="flex flex-1 flex-col min-w-0">
-        <header className="flex h-14 items-center justify-between border-b border-border px-4 lg:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/95 backdrop-blur px-4 lg:hidden">
           <button
             onClick={() => setMobileOpen(true)}
-            className="text-neutral-300"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-border text-neutral-300"
+            aria-label="Open menu"
           >
             <Menu className="h-5 w-5" />
           </button>
-          <span className="text-sm font-semibold">Billing Timer Controller</span>
-          <div className="w-5" />
+          <span className="text-sm font-semibold">Billing Timer</span>
+          <span
+            className={cn(
+              'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium',
+              wsConnected ? 'bg-green-500/15 text-status-online' : 'bg-red-500/15 text-status-offline'
+            )}
+          >
+            {wsConnected ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
+            {wsConnected ? 'Live' : 'Off'}
+          </span>
         </header>
 
         <motion.main
@@ -207,10 +216,43 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.18 }}
-          className="flex-1 p-4 md:p-6 lg:p-8"
+          className="flex-1 p-4 pb-24 md:p-6 md:pb-8 lg:p-8"
         >
           {children}
         </motion.main>
+
+        {/* Mobile Bottom Navigation Bar */}
+        <nav className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-border bg-sidebar/95 backdrop-blur md:hidden">
+          {[
+            { href: '/', label: 'Home', icon: LayoutDashboard },
+            { href: '/devices', label: 'Devices', icon: Tv },
+            { href: '/sessions', label: 'Timer', icon: Timer },
+            { href: '/packages', label: 'Paket', icon: Package },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  'flex flex-col items-center justify-center gap-1 py-2 text-[11px]',
+                  active ? 'text-accent font-medium' : 'text-neutral-400'
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+          <button
+            onClick={() => setMobileOpen(true)}
+            className="flex flex-col items-center justify-center gap-1 py-2 text-[11px] text-neutral-400"
+          >
+            <Menu className="h-4 w-4" />
+            <span>Menu</span>
+          </button>
+        </nav>
       </div>
     </div>
   );

@@ -46,8 +46,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             username: 'admin',
             email: 'admin@billingtimer.local',
             passwordHash: adminHash,
-            role: UserRole.ADMIN,
-            fullName: 'System Administrator',
+            role: UserRole.SUPER_ADMIN,
+            fullName: 'Platform Super Admin',
             isActive: true,
           },
           {

@@ -76,8 +76,8 @@ export default function DevicesPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['devices'] }),
   });
 
-  const canControl = user?.role === 'ADMIN' || user?.role === 'CASHIER';
-  const isAdmin = user?.role === 'ADMIN';
+  const canControl = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN' || user?.role === 'CASHIER';
+  const isAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
 
   return (
     <div className="space-y-6">
@@ -89,22 +89,23 @@ export default function DevicesPage() {
       {canControl && (
         <Card className="p-5 space-y-3">
           <h2 className="text-sm font-semibold">Pairing Android TV Box Baru</h2>
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Input
               placeholder="Kode Pairing (6 karakter)"
               value={pairingCode}
               onChange={(e) => setPairingCode(e.target.value)}
-              className="w-48 uppercase"
+              className="w-full sm:w-48 uppercase"
             />
             <Input
               placeholder="Nama Perangkat (opsional, misal: TV-01)"
               value={pairingName}
               onChange={(e) => setPairingName(e.target.value)}
-              className="w-64"
+              className="w-full sm:w-64"
             />
             <Button
               onClick={() => approveMutation.mutate()}
               disabled={!pairingCode.trim() || approveMutation.isPending}
+              className="w-full sm:w-auto"
             >
               <CheckCircle2 className="h-4 w-4" />
               Approve Pairing
@@ -120,8 +121,72 @@ export default function DevicesPage() {
         ) : devices.length === 0 ? (
           <div className="py-8 text-center text-sm text-neutral-500">Belum ada perangkat terdaftar.</div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <>
+            {/* Mobile Card View */}
+            <div className="space-y-3 md:hidden">
+              {devices.map((d) => (
+                <div key={d.id} className="rounded-lg border border-border bg-[#0B0B0B] p-3.5 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-semibold text-white">{d.name}</div>
+                      <div className="text-xs text-neutral-400">
+                        {d.manufacturer ?? '-'} {d.model ?? ''} • Android {d.androidVersion ?? '-'}
+                      </div>
+                      <div className="text-[11px] text-neutral-500">
+                        IP: {d.ipAddress ?? '-'} • {d.currentOverlayMode}
+                      </div>
+                    </div>
+                    <Badge tone={d.isOnline ? 'green' : 'red'}>
+                      {d.isOnline ? 'Online' : 'Offline'}
+                    </Badge>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {canControl && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => lockMutation.mutate({ id: d.id, lockMode: 'BLACK_SCREEN' })}
+                        >
+                          <Lock className="h-3.5 w-3.5" />
+                          Black
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={!d.sleepSupported}
+                          onClick={() => lockMutation.mutate({ id: d.id, lockMode: 'SLEEP' })}
+                        >
+                          Sleep
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => unlockMutation.mutate(d.id)}
+                        >
+                          <Unlock className="h-3.5 w-3.5" />
+                          Unlock
+                        </Button>
+                      </>
+                    )}
+                    {isAdmin && (
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => deleteMutation.mutate(d.id)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop/Tablet Table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-left text-sm">
               <thead className="border-b border-border text-xs text-neutral-400">
                 <tr>
                   <th className="py-2 pr-4">Nama</th>
@@ -244,7 +309,8 @@ export default function DevicesPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </Card>
     </div>

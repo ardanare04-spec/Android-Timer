@@ -49,7 +49,7 @@ export default function PackagesPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['packages'] }),
   });
 
-  const isAdmin = user?.role === 'ADMIN';
+  const isAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
 
   return (
     <div className="space-y-6">
@@ -61,12 +61,12 @@ export default function PackagesPage() {
       {isAdmin && (
         <Card className="p-5 space-y-3">
           <h2 className="text-sm font-semibold">Buat Paket Baru</h2>
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Input
               placeholder="Nama Paket (misal: 2 Jam)"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-52"
+              className="w-full sm:w-52"
             />
             <Input
               type="number"
@@ -74,17 +74,18 @@ export default function PackagesPage() {
               placeholder="Durasi (menit)"
               value={minutes}
               onChange={(e) => setMinutes(e.target.value)}
-              className="w-36"
+              className="w-full sm:w-36"
             />
             <Input
               placeholder="Deskripsi (opsional)"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-64"
+              className="w-full sm:w-64"
             />
             <Button
               onClick={() => createMutation.mutate()}
               disabled={!name.trim() || createMutation.isPending}
+              className="w-full sm:w-auto"
             >
               <Plus className="h-4 w-4" />
               Tambah Paket

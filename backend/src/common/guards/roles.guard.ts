@@ -4,6 +4,7 @@ import { UserRole } from '@prisma/client';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 
 const ROLE_HIERARCHY: Record<UserRole, number> = {
+  SUPER_ADMIN: 4,
   ADMIN: 3,
   CASHIER: 2,
   OPERATOR: 1,

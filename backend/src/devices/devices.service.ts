@@ -14,6 +14,7 @@ import { RegisterDeviceDto } from './dto/register-device.dto';
 import { HeartbeatDto } from './dto/heartbeat.dto';
 import { DeviceCapabilitiesDto } from './dto/device-capabilities.dto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { SettingsService } from '../settings/settings.service';
 
 @Injectable()
 export class DevicesService {
@@ -22,6 +23,7 @@ export class DevicesService {
   constructor(
     private prisma: PrismaService,
     private eventEmitter: EventEmitter2,
+    private settingsService: SettingsService,
   ) {}
 
   // ---------------------------------------------------------
@@ -151,7 +153,7 @@ export class DevicesService {
       },
     });
 
-    this.eventEmitter.emit('device.approved', { deviceId: device.id });
+    this.eventEmitter.emit('device.approved', { deviceId: device.id, siteId: device.siteId });
     this.logger.log(`Device approved: ${device.deviceUuid}`);
     return updated;
   }
@@ -340,6 +342,8 @@ export class DevicesService {
       include: { package: true },
     });
 
+    const bannerConfig = await this.settingsService.getBannerConfig(device.siteId);
+
     await this.recordEvent(deviceId, 'CONNECTED', { reason: 'reconnect' });
 
     return {
@@ -348,6 +352,7 @@ export class DevicesService {
       currentOverlayMode: device.currentOverlayMode,
       defaultLockMode: device.defaultLockMode,
       settings: device.deviceSettings,
+      bannerConfig,
       activeSession,
     };
   }

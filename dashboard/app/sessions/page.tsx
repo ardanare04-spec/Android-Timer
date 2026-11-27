@@ -87,7 +87,7 @@ export default function LiveSessionsPage() {
     onError: (e: Error) => setErrorMsg(e.message),
   });
 
-  const canOperate = user?.role === 'ADMIN' || user?.role === 'CASHIER';
+  const canOperate = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN' || user?.role === 'CASHIER';
 
   return (
     <div className="space-y-6">

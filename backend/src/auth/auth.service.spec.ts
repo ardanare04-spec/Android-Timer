@@ -48,6 +48,7 @@ describe('AuthService (Unit)', () => {
       passwordHash: hash,
       isActive: true,
       role: UserRole.ADMIN,
+      site: { isActive: true },
     });
 
     const user = await service.validateUser('admin', 'Secret123!');

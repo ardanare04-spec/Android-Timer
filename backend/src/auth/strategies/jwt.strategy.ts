@@ -17,10 +17,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   async validate(payload: JwtPayload) {
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
+      include: { site: true },
     });
 
-    if (!user || !user.isActive) {
-      throw new UnauthorizedException('User not found or inactive');
+    if (!user || !user.isActive || !user.site?.isActive) {
+      throw new UnauthorizedException('User or tenant site is inactive');
     }
 
     return user;

@@ -60,11 +60,20 @@ data class DeviceEventRequest(
     val payload: Map<String, Any?>? = null
 )
 
+data class BannerConfigDto(
+    val enabled: Boolean = true,
+    val initialShowSeconds: Int = 15,
+    val reminderThresholdMinutes: Int = 15,
+    val startMessage: String = "Sesi dimulai. Selamat menikmati!",
+    val reminderMessage: String = "Waktu hampir habis! Silakan hubungi kasir untuk perpanjangan."
+)
+
 data class ReconnectResponse(
     val serverTime: String,
     val deviceStatus: String,
     val currentOverlayMode: String,
     val defaultLockMode: String,
+    val bannerConfig: BannerConfigDto? = null,
     val activeSession: RemoteSessionDto?
 )
 

@@ -28,12 +28,12 @@ class DeviceSocketManager {
     private val _incomingCommands = MutableSharedFlow<MqttCommandMessage>(extraBufferCapacity = 32)
     val incomingCommands: SharedFlow<MqttCommandMessage> = _incomingCommands.asSharedFlow()
 
-    fun connect(serverUrl: String, deviceId: String) {
+    fun connect(serverUrl: String, deviceId: String, siteId: String = "default") {
         disconnect()
         try {
             val base = serverUrl.trimEnd('/')
             val opts = IO.Options.builder()
-                .setQuery("deviceId=$deviceId")
+                .setQuery("deviceId=$deviceId&siteId=$siteId")
                 .setReconnection(true)
                 .setReconnectionDelay(2000)
                 .setReconnectionDelayMax(30000)

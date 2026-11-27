@@ -17,7 +17,7 @@ import com.billingtimer.agent.data.local.entity.SessionEntity
         PendingEventEntity::class,
         CommandDeduplicationEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class BillingDatabase : RoomDatabase() {

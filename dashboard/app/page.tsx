@@ -65,7 +65,7 @@ export default function OverviewPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {stats.map((s) => {
           const Icon = s.icon;
           return (
@@ -93,40 +93,65 @@ export default function OverviewPage() {
             Belum ada sesi aktif saat ini.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-border text-xs text-neutral-400">
-                <tr>
-                  <th className="py-2 pr-4">Device</th>
-                  <th className="py-2 pr-4">Status</th>
-                  <th className="py-2 pr-4">Sisa Waktu</th>
-                  <th className="py-2 pr-4">Lock Mode</th>
-                  <th className="py-2">Operator</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {activeSessions.map((s) => {
-                  const rem =
-                    s.status === 'ACTIVE' && s.expiresAt
-                      ? Math.max(0, Math.floor((new Date(s.expiresAt).getTime() - nowMs) / 1000))
-                      : s.remainingSeconds ?? 0;
-                  return (
-                    <tr key={s.id}>
-                      <td className="py-3 pr-4 font-medium">{s.device?.name ?? s.deviceId}</td>
-                      <td className="py-3 pr-4">
-                        <Badge tone={s.status === 'ACTIVE' ? 'green' : 'orange'}>{s.status}</Badge>
-                      </td>
-                      <td className="py-3 pr-4 font-mono text-accent font-semibold">
-                        {formatDuration(rem)}
-                      </td>
-                      <td className="py-3 pr-4 text-neutral-300">{s.lockMode}</td>
-                      <td className="py-3 text-neutral-400">{s.user?.fullName ?? '-'}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <>
+            {/* Mobile Card View */}
+            <div className="space-y-3 md:hidden">
+              {activeSessions.map((s) => {
+                const rem =
+                  s.status === 'ACTIVE' && s.expiresAt
+                    ? Math.max(0, Math.floor((new Date(s.expiresAt).getTime() - nowMs) / 1000))
+                    : s.remainingSeconds ?? 0;
+                return (
+                  <div key={s.id} className="rounded-lg border border-border bg-[#0B0B0B] p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium text-sm">{s.device?.name ?? s.deviceId}</span>
+                      <Badge tone={s.status === 'ACTIVE' ? 'green' : 'orange'}>{s.status}</Badge>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-mono text-lg font-bold text-accent">{formatDuration(rem)}</span>
+                      <span className="text-neutral-400">{s.lockMode} • {s.user?.fullName ?? '-'}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop/Tablet Table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-border text-xs text-neutral-400">
+                  <tr>
+                    <th className="py-2 pr-4">Device</th>
+                    <th className="py-2 pr-4">Status</th>
+                    <th className="py-2 pr-4">Sisa Waktu</th>
+                    <th className="py-2 pr-4">Lock Mode</th>
+                    <th className="py-2">Operator</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {activeSessions.map((s) => {
+                    const rem =
+                      s.status === 'ACTIVE' && s.expiresAt
+                        ? Math.max(0, Math.floor((new Date(s.expiresAt).getTime() - nowMs) / 1000))
+                        : s.remainingSeconds ?? 0;
+                    return (
+                      <tr key={s.id}>
+                        <td className="py-3 pr-4 font-medium">{s.device?.name ?? s.deviceId}</td>
+                        <td className="py-3 pr-4">
+                          <Badge tone={s.status === 'ACTIVE' ? 'green' : 'orange'}>{s.status}</Badge>
+                        </td>
+                        <td className="py-3 pr-4 font-mono text-accent font-semibold">
+                          {formatDuration(rem)}
+                        </td>
+                        <td className="py-3 pr-4 text-neutral-300">{s.lockMode}</td>
+                        <td className="py-3 text-neutral-400">{s.user?.fullName ?? '-'}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Card>
     </div>

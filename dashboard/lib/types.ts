@@ -1,4 +1,4 @@
-export type UserRole = 'ADMIN' | 'CASHIER' | 'OPERATOR';
+export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'CASHIER' | 'OPERATOR';
 export type DeviceStatus = 'PENDING' | 'ACTIVE' | 'INACTIVE' | 'BANNED';
 export type OverlayMode = 'NORMAL' | 'BLACK_SCREEN' | 'SLEEP';
 export type SessionStatus = 'ACTIVE' | 'PAUSED' | 'EXPIRED' | 'STOPPED' | 'PENDING';

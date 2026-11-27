@@ -86,7 +86,31 @@ export default function UsersPage() {
         {err && <p className="text-xs text-status-offline">{err}</p>}
       </Card>
 
-      <Card className="p-5 overflow-x-auto">
+      <Card className="p-5">
+        {/* Mobile Card View */}
+        <div className="space-y-3 md:hidden">
+          {users.map((u) => (
+            <div key={u.id} className="rounded-lg border border-border bg-[#0B0B0B] p-3 flex items-center justify-between gap-2 text-xs">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-white">{u.username}</span>
+                  <Badge tone="orange">{u.role}</Badge>
+                </div>
+                <div className="text-neutral-400">{u.fullName}</div>
+                <div className="text-[11px] text-neutral-500">Login: {formatDateTime(u.lastLoginAt)}</div>
+              </div>
+              <div className="flex flex-col items-end gap-2">
+                <Badge tone={u.isActive ? 'green' : 'red'}>{u.isActive ? 'Aktif' : 'Nonaktif'}</Badge>
+                <Button size="sm" variant="outline" onClick={() => toggleMutation.mutate(u.id)}>
+                  <Power className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop/Tablet Table */}
+        <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-border text-xs text-neutral-400">
             <tr>
@@ -128,6 +152,7 @@ export default function UsersPage() {
             ))}
           </tbody>
         </table>
+        </div>
       </Card>
     </div>
   );

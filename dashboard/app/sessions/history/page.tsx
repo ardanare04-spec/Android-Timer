@@ -28,7 +28,31 @@ export default function SessionHistoryPage() {
       </div>
 
       <Card className="p-5 space-y-4">
-        <div className="overflow-x-auto">
+        {/* Mobile Card View */}
+        <div className="space-y-3 md:hidden">
+          {rows.length === 0 ? (
+            <div className="py-6 text-center text-sm text-neutral-500">Belum ada riwayat sesi.</div>
+          ) : (
+            rows.map((s) => (
+              <div key={s.id} className="rounded-lg border border-border bg-[#0B0B0B] p-3 space-y-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-white">{s.device?.name ?? s.deviceId}</span>
+                  <Badge tone={s.status === 'EXPIRED' ? 'red' : 'neutral'}>{s.status}</Badge>
+                </div>
+                <div className="flex items-center justify-between text-neutral-400">
+                  <span>Durasi: <strong className="font-mono text-white">{formatDuration(s.durationSeconds + s.extendedSeconds)}</strong></span>
+                  <span>{s.user?.fullName ?? '-'}</span>
+                </div>
+                <div className="text-[11px] text-neutral-500">
+                  {formatDateTime(s.startedAt)} → {formatDateTime(s.stoppedAt ?? s.expiredAt ?? s.expiresAt)}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop/Tablet Table */}
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border text-xs text-neutral-400">
               <tr>

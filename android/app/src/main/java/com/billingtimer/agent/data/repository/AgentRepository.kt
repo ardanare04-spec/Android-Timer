@@ -145,12 +145,18 @@ class AgentRepository(
                 timerEngine.updateServerTimeOffset(body.serverTime)
                 timerEngine.syncWithServerSession(body.activeSession, body.currentOverlayMode)
                 dao.getConfig()?.let {
+                    val bc = body.bannerConfig
                     dao.saveConfig(
                         it.copy(
                             deviceStatus = body.deviceStatus,
                             defaultLockMode = body.defaultLockMode,
                             currentOverlayMode = body.currentOverlayMode,
-                            lastServerSyncUtc = System.currentTimeMillis()
+                            lastServerSyncUtc = System.currentTimeMillis(),
+                            bannerEnabled = bc?.enabled ?: it.bannerEnabled,
+                            bannerInitialSeconds = bc?.initialShowSeconds ?: it.bannerInitialSeconds,
+                            bannerReminderMinutes = bc?.reminderThresholdMinutes ?: it.bannerReminderMinutes,
+                            bannerStartMessage = bc?.startMessage ?: it.bannerStartMessage,
+                            bannerReminderMessage = bc?.reminderMessage ?: it.bannerReminderMessage
                         )
                     )
                 }
@@ -253,7 +259,7 @@ class AgentRepository(
         if (config.deviceStatus != "ACTIVE") return
 
         // Primary 1-URL / 1-Port realtime channel (works over HTTP/HTTPS on Coolify & Nginx)
-        socketManager.connect(config.serverUrl, deviceId)
+        socketManager.connect(config.serverUrl, deviceId, config.siteId)
 
         // Optional MQTT channel when mqttHost is explicitly set on LAN
         if (config.mqttHost.isNotBlank()) {
@@ -266,6 +272,21 @@ class AgentRepository(
                 password = credentialStore.mqttPassword
             )
         }
+    }
+
+    suspend fun applyBannerConfigFromPayload(payload: Map<String, Any?>) {
+        @Suppress("UNCHECKED_CAST")
+        val bc = payload["bannerConfig"] as? Map<String, Any?> ?: return
+        val current = dao.getConfig() ?: return
+        dao.saveConfig(
+            current.copy(
+                bannerEnabled = (bc["enabled"] as? Boolean) ?: current.bannerEnabled,
+                bannerInitialSeconds = (bc["initialShowSeconds"] as? Number)?.toInt() ?: current.bannerInitialSeconds,
+                bannerReminderMinutes = (bc["reminderThresholdMinutes"] as? Number)?.toInt() ?: current.bannerReminderMinutes,
+                bannerStartMessage = (bc["startMessage"] as? String) ?: current.bannerStartMessage,
+                bannerReminderMessage = (bc["reminderMessage"] as? String) ?: current.bannerReminderMessage
+            )
+        )
     }
 
     companion object {

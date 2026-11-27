@@ -53,7 +53,9 @@ function AuthAndSocketBridge({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!user) return;
     const wsUrl = process.env.NEXT_PUBLIC_WS_URL || (typeof window !== 'undefined' ? window.location.origin : '');
+    const { accessToken } = getStoredTokens();
     const socket: Socket = io(`${wsUrl}/ws`, {
+      auth: { token: accessToken },
       transports: ['websocket', 'polling'],
     });
 
