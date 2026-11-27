@@ -1,0 +1,18 @@
+# MQTT ACL — Android Billing Timer Controller
+# Format: user <username>
+#         topic [read|write|readwrite] <topic>
+
+# Server has full access
+user server
+topic readwrite billing/#
+
+# Pattern for device users: device-{device_id}
+# Each device can only publish to its own topics
+# and subscribe to its own command/session/config topics
+pattern write billing/%u/heartbeat
+pattern write billing/%u/events
+pattern write billing/%u/ack
+pattern write billing/%u/status
+pattern read billing/%u/commands
+pattern read billing/%u/session
+pattern read billing/%u/config

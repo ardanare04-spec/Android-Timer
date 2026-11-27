@@ -1,0 +1,31 @@
+# Environment & secrets
+.env
+.env.local
+*.pem
+*.key
+passwd
+
+# Node.js
+node_modules/
+dist/
+coverage/
+logs/
+*.log
+
+# Next.js
+.next/
+out/
+
+# Android
+android/.gradle/
+android/local.properties
+android/app/build/
+android/build/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# OS
+.DS_Store
+Thumbs.db

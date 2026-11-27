@@ -1,0 +1,442 @@
+// This is your Prisma schema file
+// Learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// SITES — Multi-branch / location support
+// ============================================================
+model Site {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @db.VarChar(100)
+  code        String   @unique @db.VarChar(20)
+  address     String?  @db.Text
+  phone       String?  @db.VarChar(20)
+  isActive    Boolean  @default(true) @map("is_active")
+  metadata    Json?    @db.JsonB
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  users       User[]
+  devices     Device[]
+  sessions    Session[]
+  packages    Package[]
+  commands    Command[]
+  auditLogs   AuditLog[]
+  systemSettings SystemSettings[]
+  cloudSyncState CloudSyncState[]
+
+  @@map("sites")
+}
+
+// ============================================================
+// USERS — Admin, Cashier, Operator
+// ============================================================
+enum UserRole {
+  ADMIN
+  CASHIER
+  OPERATOR
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  siteId       String    @map("site_id") @db.Uuid
+  username     String    @unique @db.VarChar(50)
+  email        String    @unique @db.VarChar(100)
+  passwordHash String    @map("password_hash") @db.Text
+  role         UserRole  @default(CASHIER)
+  fullName     String    @map("full_name") @db.VarChar(100)
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz
+  metadata     Json?     @db.JsonB
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  site         Site      @relation(fields: [siteId], references: [id])
+  sessions     Session[]
+  commands     Command[]
+  auditLogs    AuditLog[]
+  refreshTokens RefreshToken[]
+
+  @@index([siteId])
+  @@index([username])
+  @@index([email])
+  @@map("users")
+}
+
+// ============================================================
+// REFRESH TOKENS — JWT rotation
+// ============================================================
+model RefreshToken {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  tokenHash   String   @unique @map("token_hash") @db.Text
+  isRevoked   Boolean  @default(false) @map("is_revoked")
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz
+
+  user        User     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@map("refresh_tokens")
+}
+
+// ============================================================
+// DEVICES — Android TV Box
+// ============================================================
+enum DeviceStatus {
+  PENDING
+  ACTIVE
+  INACTIVE
+  BANNED
+}
+
+enum OverlayMode {
+  NORMAL
+  BLACK_SCREEN
+  SLEEP
+}
+
+model Device {
+  id                      String       @id @default(uuid()) @db.Uuid
+  siteId                  String       @map("site_id") @db.Uuid
+  deviceUuid              String       @unique @map("device_uuid") @db.VarChar(36)
+  deviceSecret            String       @map("device_secret") @db.Text
+  name                    String       @db.VarChar(100)
+  status                  DeviceStatus @default(PENDING)
+  pairingCode             String?      @unique @map("pairing_code") @db.VarChar(10)
+  pairingExpiresAt        DateTime?    @map("pairing_expires_at") @db.Timestamptz
+
+  // Android capability info
+  androidVersion          String?      @map("android_version") @db.VarChar(10)
+  sdkVersion              Int?         @map("sdk_version")
+  manufacturer            String?      @db.VarChar(50)
+  model                   String?      @db.VarChar(50)
+  appVersion              String?      @map("app_version") @db.VarChar(20)
+
+  // Capability flags
+  overlaySupported        Boolean      @default(false) @map("overlay_supported")
+  overlayPermissionGranted Boolean     @default(false) @map("overlay_permission_granted")
+  sleepSupported          Boolean      @default(false) @map("sleep_supported")
+  bootReceiverSupported   Boolean      @default(false) @map("boot_receiver_supported")
+  foregroundServiceActive Boolean      @default(false) @map("foreground_service_active")
+  deviceOwnerActive       Boolean      @default(false) @map("device_owner_active")
+
+  // Network
+  ipAddress               String?      @map("ip_address") @db.VarChar(45)
+  lastSeenAt              DateTime?    @map("last_seen_at") @db.Timestamptz
+  isOnline                Boolean      @default(false) @map("is_online")
+
+  // Lock config
+  currentOverlayMode      OverlayMode  @default(NORMAL) @map("current_overlay_mode")
+  defaultLockMode         OverlayMode  @default(BLACK_SCREEN) @map("default_lock_mode")
+
+  metadata                Json?        @db.JsonB
+  createdAt               DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt               DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  site                    Site         @relation(fields: [siteId], references: [id])
+  sessions                Session[]
+  commands                Command[]
+  deviceEvents            DeviceEvent[]
+  deviceSettings          DeviceSettings?
+  deduplication           CommandDeduplication[]
+
+  @@index([siteId])
+  @@index([deviceUuid])
+  @@index([status])
+  @@index([isOnline])
+  @@map("devices")
+}
+
+// ============================================================
+// PACKAGES — Duration packages
+// ============================================================
+model Package {
+  id              String   @id @default(uuid()) @db.Uuid
+  siteId          String   @map("site_id") @db.Uuid
+  name            String   @db.VarChar(100)
+  durationSeconds Int      @map("duration_seconds")
+  description     String?  @db.Text
+  isActive        Boolean  @default(true) @map("is_active")
+  sortOrder       Int      @default(0) @map("sort_order")
+  metadata        Json?    @db.JsonB
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  site            Site     @relation(fields: [siteId], references: [id])
+  sessions        Session[]
+
+  @@index([siteId])
+  @@index([isActive])
+  @@map("packages")
+}
+
+// ============================================================
+// SESSIONS — Timer sessions
+// ============================================================
+enum SessionStatus {
+  ACTIVE
+  PAUSED
+  EXPIRED
+  STOPPED
+  PENDING
+}
+
+model Session {
+  id                 String        @id @default(uuid()) @db.Uuid
+  siteId             String        @map("site_id") @db.Uuid
+  deviceId           String        @map("device_id") @db.Uuid
+  userId             String        @map("user_id") @db.Uuid
+  packageId          String?       @map("package_id") @db.Uuid
+  status             SessionStatus @default(PENDING)
+
+  // Time management (all UTC)
+  startedAt          DateTime?     @map("started_at") @db.Timestamptz
+  pausedAt           DateTime?     @map("paused_at") @db.Timestamptz
+  resumedAt          DateTime?     @map("resumed_at") @db.Timestamptz
+  stoppedAt          DateTime?     @map("stopped_at") @db.Timestamptz
+  expiredAt          DateTime?     @map("expired_at") @db.Timestamptz
+  expiresAt          DateTime?     @map("expires_at") @db.Timestamptz
+  
+  durationSeconds    Int           @map("duration_seconds")
+  remainingSeconds   Int?          @map("remaining_seconds")
+  extendedSeconds    Int           @default(0) @map("extended_seconds")
+  
+  // Idempotency
+  idempotencyKey     String        @unique @map("idempotency_key") @db.VarChar(100)
+  
+  // Overlay
+  lockMode           OverlayMode   @default(BLACK_SCREEN) @map("lock_mode")
+  lockedAt           DateTime?     @map("locked_at") @db.Timestamptz
+
+  metadata           Json?         @db.JsonB
+  notes              String?       @db.Text
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  site               Site          @relation(fields: [siteId], references: [id])
+  device             Device        @relation(fields: [deviceId], references: [id])
+  user               User          @relation(fields: [userId], references: [id])
+  package            Package?      @relation(fields: [packageId], references: [id])
+  commands           Command[]
+
+  @@unique([deviceId, status], name: "one_active_session_per_device")
+  @@index([siteId])
+  @@index([deviceId])
+  @@index([userId])
+  @@index([status])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// ============================================================
+// COMMANDS — MQTT command queue
+// ============================================================
+enum CommandType {
+  START_SESSION
+  PAUSE_SESSION
+  RESUME_SESSION
+  EXTEND_SESSION
+  STOP_SESSION
+  LOCK_SCREEN
+  UNLOCK_SCREEN
+  SET_LOCK_MODE
+  SYNC_SESSION
+  PING
+  REBOOT
+  UPDATE_CONFIG
+}
+
+enum CommandStatus {
+  PENDING
+  SENT
+  ACKNOWLEDGED
+  EXECUTED
+  FAILED
+  EXPIRED
+}
+
+model Command {
+  id              String        @id @default(uuid()) @db.Uuid
+  siteId          String        @map("site_id") @db.Uuid
+  deviceId        String        @map("device_id") @db.Uuid
+  sessionId       String?       @map("session_id") @db.Uuid
+  userId          String?       @map("user_id") @db.Uuid
+  commandType     CommandType   @map("command_type")
+  status          CommandStatus @default(PENDING)
+  idempotencyKey  String        @unique @map("idempotency_key") @db.VarChar(100)
+  payload         Json          @db.JsonB
+  sentAt          DateTime?     @map("sent_at") @db.Timestamptz
+  acknowledgedAt  DateTime?     @map("acknowledged_at") @db.Timestamptz
+  executedAt      DateTime?     @map("executed_at") @db.Timestamptz
+  failedAt        DateTime?     @map("failed_at") @db.Timestamptz
+  expiresAt       DateTime      @map("expires_at") @db.Timestamptz
+  errorMessage    String?       @map("error_message") @db.Text
+  retryCount      Int           @default(0) @map("retry_count")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  site            Site          @relation(fields: [siteId], references: [id])
+  device          Device        @relation(fields: [deviceId], references: [id])
+  session         Session?      @relation(fields: [sessionId], references: [id])
+  user            User?         @relation(fields: [userId], references: [id])
+
+  @@index([deviceId, status])
+  @@index([siteId])
+  @@index([expiresAt])
+  @@index([idempotencyKey])
+  @@map("commands")
+}
+
+// ============================================================
+// COMMAND DEDUPLICATION — Prevent duplicate execution
+// ============================================================
+model CommandDeduplication {
+  id             String   @id @default(uuid()) @db.Uuid
+  deviceId       String   @map("device_id") @db.Uuid
+  idempotencyKey String   @map("idempotency_key") @db.VarChar(100)
+  commandType    String   @map("command_type") @db.VarChar(50)
+  executedAt     DateTime @default(now()) @map("executed_at") @db.Timestamptz
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz
+
+  device         Device   @relation(fields: [deviceId], references: [id])
+
+  @@unique([deviceId, idempotencyKey])
+  @@index([expiresAt])
+  @@map("command_deduplication")
+}
+
+// ============================================================
+// DEVICE EVENTS — Android-sent events
+// ============================================================
+enum DeviceEventType {
+  CONNECTED
+  DISCONNECTED
+  HEARTBEAT
+  SESSION_STARTED
+  SESSION_PAUSED
+  SESSION_RESUMED
+  SESSION_EXPIRED
+  SESSION_STOPPED
+  OVERLAY_SHOWN
+  OVERLAY_HIDDEN
+  OVERLAY_FAILED
+  PERMISSION_GRANTED
+  PERMISSION_DENIED
+  REBOOT_DETECTED
+  SYNC_COMPLETED
+  SYNC_FAILED
+  CAPABILITY_REPORT
+  ERROR
+}
+
+model DeviceEvent {
+  id          String          @id @default(uuid()) @db.Uuid
+  deviceId    String          @map("device_id") @db.Uuid
+  eventType   DeviceEventType @map("event_type")
+  payload     Json?           @db.JsonB
+  occurredAt  DateTime        @default(now()) @map("occurred_at") @db.Timestamptz
+
+  device      Device          @relation(fields: [deviceId], references: [id])
+
+  @@index([deviceId])
+  @@index([eventType])
+  @@index([occurredAt])
+  @@map("device_events")
+}
+
+// ============================================================
+// DEVICE SETTINGS — Per-device configuration
+// ============================================================
+model DeviceSettings {
+  id                String      @id @default(uuid()) @db.Uuid
+  deviceId          String      @unique @map("device_id") @db.Uuid
+  defaultLockMode   OverlayMode @default(BLACK_SCREEN) @map("default_lock_mode")
+  heartbeatInterval Int         @default(30) @map("heartbeat_interval")
+  offlineThreshold  Int         @default(90) @map("offline_threshold")
+  autoLockOnExpiry  Boolean     @default(true) @map("auto_lock_on_expiry")
+  extraConfig       Json?       @map("extra_config") @db.JsonB
+  updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+
+  device            Device      @relation(fields: [deviceId], references: [id])
+
+  @@map("device_settings")
+}
+
+// ============================================================
+// SYSTEM SETTINGS — Global configuration per site
+// ============================================================
+model SystemSettings {
+  id          String   @id @default(uuid()) @db.Uuid
+  siteId      String   @map("site_id") @db.Uuid
+  key         String   @db.VarChar(100)
+  value       Json     @db.JsonB
+  description String?  @db.Text
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  site        Site     @relation(fields: [siteId], references: [id])
+
+  @@unique([siteId, key])
+  @@index([siteId])
+  @@map("system_settings")
+}
+
+// ============================================================
+// AUDIT LOGS — Full audit trail
+// ============================================================
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  siteId      String?  @map("site_id") @db.Uuid
+  userId      String?  @map("user_id") @db.Uuid
+  action      String   @db.VarChar(100)
+  resource    String   @db.VarChar(50)
+  resourceId  String?  @map("resource_id") @db.VarChar(36)
+  oldData     Json?    @map("old_data") @db.JsonB
+  newData     Json?    @map("new_data") @db.JsonB
+  ipAddress   String?  @map("ip_address") @db.VarChar(45)
+  userAgent   String?  @map("user_agent") @db.Text
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  site        Site?    @relation(fields: [siteId], references: [id])
+  user        User?    @relation(fields: [userId], references: [id])
+
+  @@index([siteId])
+  @@index([userId])
+  @@index([action])
+  @@index([resource])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ============================================================
+// CLOUD SYNC STATE — For future cloud integration
+// ============================================================
+model CloudSyncState {
+  id              String    @id @default(uuid()) @db.Uuid
+  siteId          String    @map("site_id") @db.Uuid
+  resource        String    @db.VarChar(50)
+  resourceId      String    @map("resource_id") @db.VarChar(36)
+  lastSyncedAt    DateTime? @map("last_synced_at") @db.Timestamptz
+  syncStatus      String    @default("PENDING") @map("sync_status") @db.VarChar(20)
+  syncError       String?   @map("sync_error") @db.Text
+  localChecksum   String?   @map("local_checksum") @db.VarChar(64)
+  cloudChecksum   String?   @map("cloud_checksum") @db.VarChar(64)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  site            Site      @relation(fields: [siteId], references: [id])
+
+  @@unique([siteId, resource, resourceId])
+  @@index([siteId])
+  @@index([syncStatus])
+  @@map("cloud_sync_state")
+}

@@ -1,0 +1,122 @@
+version: '3.9'
+
+# Production configuration for Windows Local Server
+# Data stored in D:\BillingTimer\
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: billing_postgres
+    restart: always
+    environment:
+      POSTGRES_DB: billing_timer_db
+      POSTGRES_USER: billing_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      # Bind mount to Windows host — data survives container recreation
+      - D:/BillingTimer/database/postgres_data:/var/lib/postgresql/data
+      - D:/BillingTimer/backups:/backups
+    ports:
+      # Only accessible from localhost — NEVER expose to internet
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U billing_user -d billing_timer_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - billing_network
+
+  postgres_backup:
+    image: postgres:16-alpine
+    container_name: billing_backup
+    restart: always
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - D:/BillingTimer/backups:/backups
+    entrypoint: |
+      sh -c '
+        while true; do
+          sleep 86400
+          FILENAME="/backups/daily/billing_timer_$$(date +%Y%m%d_%H%M%S).sql.gz"
+          pg_dump -h postgres -U billing_user billing_timer_db | gzip > "$$FILENAME"
+          echo "Backup created: $$FILENAME"
+          find /backups/daily -name "*.sql.gz" -mtime +7 -delete
+        done
+      '
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - billing_network
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: billing_mqtt
+    restart: always
+    ports:
+      - "1883:1883"
+    volumes:
+      - D:/BillingTimer/config/mosquitto:/mosquitto/config
+      - D:/BillingTimer/logs/mqtt:/mosquitto/log
+    networks:
+      - billing_network
+
+  backend:
+    image: billing-timer-backend:latest
+    container_name: billing_backend
+    restart: always
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://billing_user:${POSTGRES_PASSWORD}@postgres:5432/billing_timer_db?schema=public
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRY: 15m
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      JWT_REFRESH_EXPIRY: 7d
+      MQTT_BROKER_URL: mqtt://mosquitto:1883
+      MQTT_USERNAME: ${MQTT_USERNAME}
+      MQTT_PASSWORD: ${MQTT_PASSWORD}
+      MQTT_CLIENT_ID: billing-timer-server
+      CORS_ORIGIN: ${CORS_ORIGIN}
+    volumes:
+      - D:/BillingTimer/logs/backend:/app/logs
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - billing_network
+
+  dashboard:
+    image: billing-timer-dashboard:latest
+    container_name: billing_dashboard
+    restart: always
+    ports:
+      - "127.0.0.1:3001:3001"
+    networks:
+      - billing_network
+
+  nginx:
+    image: nginx:alpine
+    container_name: billing_nginx
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - D:/BillingTimer/config/nginx:/etc/nginx/conf.d
+      - D:/BillingTimer/config/ssl:/etc/ssl/billing
+      - D:/BillingTimer/logs/nginx:/var/log/nginx
+    depends_on:
+      - backend
+      - dashboard
+    networks:
+      - billing_network
+
+networks:
+  billing_network:
+    driver: bridge

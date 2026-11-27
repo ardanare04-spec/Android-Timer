@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Billing Timer Agent</string>
+    <string name="service_notification_channel">Billing Timer Service</string>
+    <string name="service_notification_title">Billing Timer Agent Active</string>
+</resources>
