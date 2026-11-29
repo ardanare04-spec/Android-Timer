@@ -1,0 +1,2 @@
+# Placeholder to ensure the public/ directory is tracked by git.
+# Next.js uses this for static assets served at the root path (e.g. /favicon.ico).
