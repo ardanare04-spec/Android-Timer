@@ -267,6 +267,9 @@ private class FakeBillingDao : BillingDao {
     override suspend fun findDedupKey(key: String): CommandDeduplicationEntity? = dedup[key]
     override suspend fun insertDedupKey(entry: CommandDeduplicationEntity) { dedup[entry.idempotencyKey] = entry }
     override suspend fun purgeExpiredDedupKeys(nowUtc: Long) {
-        dedup.entries.removeAll { it.value.expiresAtUtc < nowUtc }
+        val expiredKeys = dedup.entries
+            .filter { it.value.expiresAtUtc < nowUtc }
+            .map { it.key }
+        expiredKeys.forEach { dedup.remove(it) }
     }
 }

@@ -46,8 +46,7 @@ class TimerAgentService : Service() {
         createNotificationChannel()
         startForegroundCompat()
 
-        val fromReboot = false
-        startLoops(fromReboot)
+        startLoops()
     }
 
     private fun acquireWakeLock() {
@@ -78,7 +77,7 @@ class TimerAgentService : Service() {
         return START_STICKY
     }
 
-    private fun startLoops(fromReboot: Boolean) {
+    private fun startLoops() {
         // 1. Restore cached session immediately (offline-first)
         serviceScope.launch {
             app.timerEngine.restoreFromCache()
