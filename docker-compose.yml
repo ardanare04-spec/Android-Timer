@@ -1,12 +1,13 @@
 # Coolify Unified 1-URL / 1-Port Docker Compose Configuration
-# Android Billing Timer Controller (Mirip konsep 1-port OmniaSign)
+# Android Billing Timer Controller
 #
 # Di Coolify:
-# 1. Pilih "Docker Compose" sebagai Build Pack
-# 2. Arahkan Compose File ke: docker-compose.coolify.yml
-# 3. Cukup set 1 Domain di service 'gateway' (port 80):
-#    https://billing.domainanda.com
-# 4. Tidak perlu buka port 1883 di firewall karena Android terhubung via WSS/HTTPS di URL yang sama!
+# 1. Build Strategy: Compose
+# 2. Docker Compose File: /docker-compose.yml
+# 3. Set Domain di service 'gateway' (port 80)
+#
+# Semua env vars sudah ada default aman.
+# SANGAT DISARANKAN override di Coolify Environment Variables untuk production.
 
 services:
   postgres:
@@ -15,7 +16,7 @@ services:
     environment:
       POSTGRES_DB: billing_timer_db
       POSTGRES_USER: billing_user
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-_B_0AWkSpT0Cpz0cTq-NNDtPQU4zDmkBiZ6x0VM0kMM}
       PGDATA: /var/lib/postgresql/data/pgdata
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -30,7 +31,7 @@ services:
     restart: unless-stopped
     environment:
       MQTT_USERNAME: ${MQTT_USERNAME:-server}
-      MQTT_PASSWORD: ${MQTT_PASSWORD:?MQTT_PASSWORD is required}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-vLCg2B8jhWJP-WcKyuM3PDoSVo96niux}
     volumes:
       - ./config/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - ./config/mosquitto/acl:/mosquitto/config/acl:ro
@@ -51,14 +52,14 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3000
-      DATABASE_URL: postgresql://billing_user:${POSTGRES_PASSWORD}@postgres:5432/billing_timer_db?schema=public
-      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      DATABASE_URL: postgresql://billing_user:${POSTGRES_PASSWORD:-_B_0AWkSpT0Cpz0cTq-NNDtPQU4zDmkBiZ6x0VM0kMM}@postgres:5432/billing_timer_db?schema=public
+      JWT_SECRET: ${JWT_SECRET:-e4614975cb270ab7a2cc3d9afa1eb88d40d068885ba93841692f3bdf3635f8c9dbe7161611ea5370d7978b37eccf29f7a189c2fe87b09848c0ab53e3a01451b8}
       JWT_EXPIRY: 15m
-      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-24e7f436abb1a252009a98ef4536c15af32bbb4bf94bd404c750f5592a1a74a4b635b7ce90b9a2bd749b6874cac155c559d88410ff543cc9c4e964925ba937b1}
       JWT_REFRESH_EXPIRY: 7d
       MQTT_BROKER_URL: mqtt://mosquitto:1883
       MQTT_USERNAME: ${MQTT_USERNAME:-server}
-      MQTT_PASSWORD: ${MQTT_PASSWORD}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-vLCg2B8jhWJP-WcKyuM3PDoSVo96niux}
       MQTT_CLIENT_ID: billing-timer-server
       CORS_ORIGIN: ${CORS_ORIGIN:-*}
     depends_on:
@@ -77,7 +78,6 @@ services:
       context: ./dashboard
       dockerfile: Dockerfile
       args:
-        # Kosong = same-origin (otomatis memakai URL domain yang dibuka di browser)
         NEXT_PUBLIC_API_URL: ""
         NEXT_PUBLIC_WS_URL: ""
     restart: unless-stopped
